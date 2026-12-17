@@ -799,6 +799,15 @@ impl FilletSession<'_> {
             if value(OP, generators, index)? == FilletSurfaceGenerator::Conic {
                 self.check_conic_room(k, id, solver, r1.abs())?;
             }
+            // (T-7073) a chamfer held at every station is checked before its trace: its band
+            // holds its setback right up to a face's boundary, where a trace with one offset
+            // would have failed, so the room on its faces is measured by the setback it holds
+            if chamfer
+                .and_then(ChamferDefinition::station_setbacks)
+                .is_some()
+            {
+                self.check_station_room(k, id, solver)?;
+            }
         }
         self.executive.initialized = true;
         Ok(())
@@ -855,6 +864,40 @@ impl FilletSession<'_> {
             FitKind::Chord => return Ok(()),
         };
         if fit.size < asked {
+            return Err(SolidError::blend_at(
+                OP,
+                BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
+                fit.face.map_or(EntityRef::Edge(edge), EntityRef::Face),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Not upstream (T-7073): a chamfer held at every station must keep its band on its faces:
+    /// the largest factor of its setbacks that does ([`super::fit_size::largest_size_on_its_faces`],
+    /// sized by the setback its ball holds at a boundary point) below 1 refuses it, naming that
+    /// face; the fit is reported as that factor.
+    fn check_station_room(
+        &mut self,
+        k: &Kernel,
+        edge: EdgeId,
+        solver: crate::blend::fillet_geom::p1::FilletSolverId,
+    ) -> Result<()> {
+        use crate::blend::fillet_executive::{FitKind, NoRoomReason};
+        use crate::error::blend::BlendFailure;
+
+        let current = self
+            .objects
+            .solvers
+            .get_mut(solver.0 as usize)
+            .and_then(Option::as_mut)
+            .ok_or_else(|| defect(OP, "the chamfer's solver was just loaded"))?;
+        let Some(fit) =
+            super::fit_size::largest_size_on_its_faces(k, self.objects.target, current, None)?
+        else {
+            return Ok(());
+        };
+        if fit.kind == FitKind::Scale && fit.size < 1.0 {
             return Err(SolidError::blend_at(
                 OP,
                 BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
