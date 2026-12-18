@@ -992,9 +992,8 @@ impl FilletSession<'_> {
                         k, target, fs, f_index, other, q, None,
                     ) {
                         Ok((false, _, held)) if held.is_finite() => peak = peak.max(held),
-                        Ok(_) => {}
                         Err(e) if e.is_unported_or_cancelled() => return Err(e),
-                        Err(_) => {}
+                        Ok(_) | Err(_) => {}
                     }
                 }
                 if peak > 0.0 && peak <= d {
