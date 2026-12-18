@@ -14891,7 +14891,7 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
             // the ball touching the top on that edge and the cylinder holds a setback of `d`
             // (`boss_slot_edge_setback`, solved here apart from the kernel). Along that edge
             // the setback rises from 0 at the rim's ends to a peak of 1.06069 near y = 0
-            // (more than the in-plane 3 - s0 = 1.0). So sizes up to the peak build, each end's
+            // (more than the in-plane 3 - s0 = 1.0). So sizes up to the peak build, the
             // rail landing on the slot's edge where the bound puts it, and a size past it is
             // refused naming a fit just under the peak (main refused from 0.832).
             let (peak, _) = boss_slot_edge_peak(s0);
@@ -14907,15 +14907,12 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
                 blend(&ch, Blend::Chamfer, &e, &[d], &[], Corners::Filled)
                     .unwrap_or_else(|e| panic!("{label} chamfer {d}: {e:?}"));
                 assert!(ch.check(CheckLevel::All).unwrap().is_valid(), "{label} {d}");
-                // what is left of the top's edge along the slot's wall x = s0 runs between the
-                // two rails' landings
+                // the picked edge is the rim from the slot at y < 0 round to (0, 3), where the
+                // rim's other edge (left sharp) goes on to the slot at y > 0: what is left of the
+                // top's edge along the slot's wall x = s0 runs from the rail's landing, the
+                // bound's lower root, to that sharp end at y = sqrt(9 - s0^2)
                 let order = ch.own_order();
                 let samples = ch.edge_samples(&order, &[0.0, 1.0]).unwrap();
-                let mid = ch.edge_samples(&order, &[0.0, 0.25, 0.5, 0.75, 1.0]).unwrap();
-                for e in mid.iter().filter(|e| e.iter().any(|q| q[1] > 0.0 && q[0] > 0.5)) {
-                    eprintln!("DBG {label} {d}: edge {e:?}");
-                }
-                eprintln!("DBG {label} {d}: volume {}", ch.volume(1e-9).unwrap());
                 let tan = 30_f64.to_radians().tan();
                 let mut inner: Vec<f64> = samples
                     .iter()
@@ -14927,14 +14924,11 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
                     .flat_map(|e| [e[0][1], e[1][1]])
                     .collect();
                 inner.sort_by(f64::total_cmp);
-                let want = boss_slot_edge_landings(s0, d);
-                eprintln!("{label} {d}: landings {inner:?}, bound {want:?}");
-                assert_eq!(inner.len(), 2, "{label} {d}: landings {inner:?}");
+                let want = [boss_slot_edge_landings(s0, d)[0], (9.0 - s0 * s0).sqrt()];
+                eprintln!("{label} {d}: slot edge left {inner:?}, bound {want:?}");
+                assert_eq!(inner.len(), 2, "{label} {d}: slot edge left {inner:?}");
                 for (got, want) in inner.iter().zip(want) {
-                    assert!(
-                        (got - want).abs() < 1e-3,
-                        "{label} {d}: landing y {got} vs {want}"
-                    );
+                    assert!((got - want).abs() < 1e-6, "{label} {d}: y {got} vs {want}");
                 }
             }
             let fit = assert_open_end_refusal_and_fit(
