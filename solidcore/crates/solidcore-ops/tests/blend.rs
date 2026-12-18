@@ -14886,14 +14886,20 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
             blend(&ch, Blend::Chamfer, &e, &[1.0], &[], Corners::Filled).unwrap();
             assert!(ch.check(CheckLevel::All).unwrap().is_valid());
         } else {
-            // T-7073: a chamfer's setback is held at every station. On the top its rail lies
-            // `d` off the rim in the faces' tangent planes, and reaches the top's edge along
-            // the slot (x = 2) wherever a ball touching the top on that edge and the
-            // cylinder holds a setback of more than `d`: at most about 1.06 there (more than
-            // the in-plane 3 - s0 = 1.0, measured in the tangent planes). So 1.0 and 1.05 now
-            // build, their rail on the top landing on the slot's edge, and 1.2 is refused,
-            // naming a fit past 1.0 at which the chamfer builds.
-            for d in [1.0, 1.05] {
+            // T-7073: a chamfer's setback is held at every station, in the faces' tangent
+            // planes. On the top its rail reaches the top's edge along the slot (x = s0) where
+            // the ball touching the top on that edge and the cylinder holds a setback of `d`
+            // (`boss_slot_edge_setback`, solved here apart from the kernel). Along that edge
+            // the setback rises from 0 at the rim's ends to a peak of 1.06069 near y = 0
+            // (more than the in-plane 3 - s0 = 1.0). So sizes up to the peak build, each end's
+            // rail landing on the slot's edge where the bound puts it, and a size past it is
+            // refused naming a fit just under the peak (main refused from 0.832).
+            let (peak, _) = boss_slot_edge_peak(s0);
+            assert!(
+                (peak - 1.060_69).abs() < 1e-5,
+                "{label}: bound's peak {peak}"
+            );
+            for d in [1.0, 1.03, 1.05] {
                 let ch = base.copy().unwrap();
                 let e = solidcore_ops::pick::edges(&ch, &[p], 0.05)
                     .unwrap()
@@ -14901,17 +14907,36 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
                 blend(&ch, Blend::Chamfer, &e, &[d], &[], Corners::Filled)
                     .unwrap_or_else(|e| panic!("{label} chamfer {d}: {e:?}"));
                 assert!(ch.check(CheckLevel::All).unwrap().is_valid(), "{label} {d}");
-                // an edge of the top along the slot's wall x = s0, from the rail's landing
-                // to the rim's end: the rail reaches the slot
+                // the top's edges along the slot's wall x = s0 from each rail's landing to the
+                // rim's end: their inner ends are the landings
                 let order = ch.own_order();
-                let samples = ch.edge_samples(&order, &[0.0, 0.5, 1.0]).unwrap();
-                assert!(
-                    samples
-                        .iter()
-                        .any(|e| e.iter().all(|q| (q[0] - s0).abs() < 1e-6)
-                            && e.iter().any(|q| q[1].abs() < 0.5)),
-                    "{label} {d}: the rail on the top lands on the slot's edge"
-                );
+                let samples = ch.edge_samples(&order, &[0.0, 1.0]).unwrap();
+                let mut inner: Vec<f64> = samples
+                    .iter()
+                    .filter(|e| e.iter().all(|q| (q[0] - s0).abs() < 1e-6))
+                    .filter(|e| {
+                        e.iter()
+                            .all(|q| (q[2] - 8.0 - q[1] * 30_f64.to_radians().tan()).abs() < 1e-6)
+                    })
+                    .map(|e| {
+                        if e[0][1].abs() < e[1][1].abs() {
+                            e[0][1]
+                        } else {
+                            e[1][1]
+                        }
+                    })
+                    .filter(|y| y.abs() < 2.0)
+                    .collect();
+                inner.sort_by(f64::total_cmp);
+                let want = boss_slot_edge_landings(s0, d);
+                eprintln!("{label} {d}: landings {inner:?}, bound {want:?}");
+                assert_eq!(inner.len(), 2, "{label} {d}: landings {inner:?}");
+                for (got, want) in inner.iter().zip(want) {
+                    assert!(
+                        (got - want).abs() < 1e-3,
+                        "{label} {d}: landing y {got} vs {want}"
+                    );
+                }
             }
             let fit = assert_open_end_refusal_and_fit(
                 &label,
@@ -14923,9 +14948,77 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
                 None,
                 true,
             );
-            assert!(fit > 1.0 && fit < 1.1, "{label}: fit {fit}");
+            eprintln!("{label}: fit {fit}, peak {peak}");
+            assert!(fit > 1.05 && fit <= peak, "{label}: fit {fit}, peak {peak}");
         }
     }
+}
+
+/// T-7073, apart from the kernel: on the sloped boss of
+/// [`open_sloped_boss_end_refusals_name_the_interior_peak_that_fits`] (cylinder r = 3 about z,
+/// top plane through (0, 0, 8) tilted 30 degrees about x, slot wall x = `s0`), the ball inside
+/// the boss touching the top at (s0, y) and the cylinder from inside: its radius `rho` by
+/// bisection on |C_xy| = 3 - rho, and the setback it holds in the tangent planes,
+/// rho tan(phi / 2), phi the angle between its two feet's normals.
+fn boss_slot_edge_setback(s0: f64, y: f64) -> f64 {
+    let a = 30_f64.to_radians();
+    let n = [0.0, -a.sin(), a.cos()];
+    let p = [s0, y, 8.0 + y * a.tan()];
+    let centre = |rho: f64| [p[0] - rho * n[0], p[1] - rho * n[1], p[2] - rho * n[2]];
+    let gap = |rho: f64| {
+        let c = centre(rho);
+        c[0].hypot(c[1]) - (3.0 - rho)
+    };
+    let (mut lo, mut hi) = (1e-12, 3.0);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if (gap(mid) > 0.0) == (gap(lo) > 0.0) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let rho = 0.5 * (lo + hi);
+    let c = centre(rho);
+    let h = c[0].hypot(c[1]);
+    let phi = (n[0] * c[0] / h + n[1] * c[1] / h).acos();
+    rho * (phi / 2.0).tan()
+}
+
+/// The peak of [`boss_slot_edge_setback`] along the slot edge (golden section) and where it is.
+fn boss_slot_edge_peak(s0: f64) -> (f64, f64) {
+    let end = (9.0 - s0 * s0).sqrt() - 1e-9;
+    let (mut lo, mut hi) = (-end, end);
+    let g = (5_f64.sqrt() - 1.0) / 2.0;
+    for _ in 0..200 {
+        let (c, d) = (hi - g * (hi - lo), lo + g * (hi - lo));
+        if boss_slot_edge_setback(s0, c) > boss_slot_edge_setback(s0, d) {
+            hi = d;
+        } else {
+            lo = c;
+        }
+    }
+    let y = 0.5 * (lo + hi);
+    (boss_slot_edge_setback(s0, y), y)
+}
+
+/// Where a chamfer of setback `d` (under the peak) lands on the slot edge: the y on each side
+/// of the peak where [`boss_slot_edge_setback`] is `d`, low first.
+fn boss_slot_edge_landings(s0: f64, d: f64) -> [f64; 2] {
+    let (_, top) = boss_slot_edge_peak(s0);
+    let end = (9.0 - s0 * s0).sqrt() - 1e-12;
+    [(-end, top), (top, end)].map(|(mut lo, mut hi)| {
+        let f = |y: f64| boss_slot_edge_setback(s0, y) - d;
+        for _ in 0..200 {
+            let mid = 0.5 * (lo + hi);
+            if (f(mid) > 0.0) == (f(lo) > 0.0) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        0.5 * (lo + hi)
+    })
 }
 
 /// SolidCraft #21938: frustum (r=6 to r=1, height 10) with a 25° sloped top at z = 9 and slot
