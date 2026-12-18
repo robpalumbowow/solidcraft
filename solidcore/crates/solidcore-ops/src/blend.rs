@@ -7747,6 +7747,9 @@ fn held_or_one_offset<T>(attempt: impl Fn() -> Result<T>) -> Result<T> {
     match made {
         Err(Error::Cancelled | Error::OutOfFuel { .. } | Error::ChangedMeanwhile) | Ok(_) => made,
         Err(_) if open_chains_held_stationwise() == before => made,
+        // a refusal as too large for its faces (the room checks of a chamfer held at every
+        // station: its band's room, its ends' side edges) is the held chamfer's own answer
+        Err(Error::TooLarge { .. }) => made,
         Err(_) => with_open_chains_one_offset(attempt),
     }
 }
