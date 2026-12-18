@@ -1317,9 +1317,23 @@ impl FilletSolver {
                                 && !came.is_empty()
                                 && [0, 1].iter().all(|i| left.contains(i) || came.contains(i));
                             let run = [Extent1d::from_min_max(d_leave, d_back)];
+                            // Not upstream (T-7073): a chamfer held at every station whose rail
+                            // leaves and comes back across the one side edge that joins both
+                            // ends (the face is a loop of the edge and that side edge, as a
+                            // sloped boss's top cut by a slot) lies off the face only between
+                            // the two crossings of that edge, beyond both end sections' feet:
+                            // the corners there trim it. Its rail on a plane runs on past the
+                            // ends at the setback held, so it reaches that edge between the
+                            // ends' planes where a rail of one offset (whose setback falls
+                            // towards the ends) leaves past them.
+                            let joins_both = left.contains(&0)
+                                && left.contains(&1)
+                                && came.contains(&0)
+                                && came.contains(&1);
                             if across_the_gap
-                                && in_span_stretches(solver.solver(), k, target, &curve, &run)?
-                                    .is_empty()
+                                && ((joins_both && solver.solver().station_setbacks().is_some())
+                                    || in_span_stretches(solver.solver(), k, target, &curve, &run)?
+                                        .is_empty())
                             {
                                 continue;
                             }
