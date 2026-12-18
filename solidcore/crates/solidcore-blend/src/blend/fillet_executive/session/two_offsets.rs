@@ -998,19 +998,42 @@ impl FilletSession<'_> {
                 }
                 if peak > 0.0 && peak <= d {
                     // the largest setback whose rail still lands on the edge: the peak, an
-                    // open bound (at it the rail touches the edge), less the fit margin
-                    self.executive.note_open_fit(
-                        &self.objects,
-                        true,
-                        peak,
-                        crate::blend::fillet_executive::FitKind::Radius,
-                        FilletObject::Solver(solver),
-                    )?;
-                    return Err(SolidError::blend_at(
-                        OP,
-                        BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
-                        EntityRef::Face(face),
-                    ));
+                    // open bound (at it the rail touches the edge), less the fit margin (a
+                    // thousand of the edge's tolerances), in the setback's own units: a
+                    // station-held chamfer's radius fit is its setback
+                    // (`FilletSession::chamfer_fit`)
+                    let size = peak - 1000.0 * edge::tolerance(target, edge)?;
+                    let at = EntityRef::Face(face);
+                    let reason = Some(NoRoomReason::RailLeavesFace);
+                    self.executive.error.code = FilletErrorType::NoRoom as i32;
+                    self.executive.error.no_room = reason;
+                    if !(size > 0.0) {
+                        return Err(SolidError::blend_at(
+                            OP,
+                            BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
+                            at,
+                        ));
+                    }
+                    let fit = crate::blend::fillet_executive::FitSize {
+                        size,
+                        edge: Some(edge),
+                        kind: crate::blend::fillet_executive::FitKind::Radius,
+                    };
+                    self.executive.note_fit_radius(
+                        size,
+                        Some(FilletObject::Topology(
+                            FilletBody::Target,
+                            EntityRef::Edge(edge),
+                        )),
+                        fit.kind,
+                    );
+                    return Err(SolidError::FilletRefused {
+                        operation: OP,
+                        code: crate::error::SM_ERR,
+                        entity: Some(at),
+                        reason,
+                        fit,
+                    });
                 }
             }
         }
