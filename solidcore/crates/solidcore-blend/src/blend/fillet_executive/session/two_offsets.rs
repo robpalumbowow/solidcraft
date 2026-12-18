@@ -997,6 +997,15 @@ impl FilletSession<'_> {
                     }
                 }
                 if peak > 0.0 && peak <= d {
+                    // the largest setback whose rail still lands on the edge: the peak, an
+                    // open bound (at it the rail touches the edge), less the fit margin
+                    self.executive.note_open_fit(
+                        &self.objects,
+                        true,
+                        peak,
+                        crate::blend::fillet_executive::FitKind::Radius,
+                        FilletObject::Solver(solver),
+                    )?;
                     return Err(SolidError::blend_at(
                         OP,
                         BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
