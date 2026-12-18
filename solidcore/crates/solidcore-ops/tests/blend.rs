@@ -14886,16 +14886,44 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
             blend(&ch, Blend::Chamfer, &e, &[1.0], &[], Corners::Filled).unwrap();
             assert!(ch.check(CheckLevel::All).unwrap().is_valid());
         } else {
-            assert_open_end_refusal_and_fit(
+            // T-7073: a chamfer's setback is held at every station. On the top its rail lies
+            // `d` off the rim in the faces' tangent planes, and reaches the top's edge along
+            // the slot (x = 2) wherever a ball touching the top on that edge and the
+            // cylinder holds a setback of more than `d`: at most about 1.06 there (more than
+            // the in-plane 3 - s0 = 1.0, measured in the tangent planes). So 1.0 and 1.05 now
+            // build, their rail on the top landing on the slot's edge, and 1.2 is refused,
+            // naming a fit past 1.0 at which the chamfer builds.
+            for d in [1.0, 1.05] {
+                let ch = base.copy().unwrap();
+                let e = solidcore_ops::pick::edges(&ch, &[p], 0.05)
+                    .unwrap()
+                    .expect("pick");
+                blend(&ch, Blend::Chamfer, &e, &[d], &[], Corners::Filled)
+                    .unwrap_or_else(|e| panic!("{label} chamfer {d}: {e:?}"));
+                assert!(ch.check(CheckLevel::All).unwrap().is_valid(), "{label} {d}");
+                // an edge of the top along the slot's wall x = s0, from the rail's landing
+                // to the rim's end: the rail reaches the slot
+                let order = ch.own_order();
+                let samples = ch.edge_samples(&order, &[0.0, 0.5, 1.0]).unwrap();
+                assert!(
+                    samples
+                        .iter()
+                        .any(|e| e.iter().all(|q| (q[0] - s0).abs() < 1e-6)
+                            && e.iter().any(|q| q[1].abs() < 0.5)),
+                    "{label} {d}: the rail on the top lands on the slot's edge"
+                );
+            }
+            let fit = assert_open_end_refusal_and_fit(
                 &label,
                 &base,
                 p,
                 Blend::Chamfer,
-                1.0,
+                1.2,
                 FitKind::Distance,
                 None,
                 true,
             );
+            assert!(fit > 1.0 && fit < 1.1, "{label}: fit {fit}");
         }
     }
 }
