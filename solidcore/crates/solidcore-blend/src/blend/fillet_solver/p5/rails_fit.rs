@@ -1318,22 +1318,36 @@ impl FilletSolver {
                                 && [0, 1].iter().all(|i| left.contains(i) || came.contains(i));
                             let run = [Extent1d::from_min_max(d_leave, d_back)];
                             // Not upstream (T-7073): a chamfer held at every station whose rail
-                            // leaves and comes back across the one side edge that joins both
-                            // ends (the face is a loop of the edge and that side edge, as a
-                            // sloped boss's top cut by a slot) lies off the face only between
-                            // the two crossings of that edge, beyond both end sections' feet:
-                            // the corners there trim it. Its rail on a plane runs on past the
-                            // ends at the setback held, so it reaches that edge between the
-                            // ends' planes where a rail of one offset (whose setback falls
-                            // towards the ends) leaves past them.
-                            let joins_both = left.contains(&0)
-                                && left.contains(&1)
-                                && came.contains(&0)
-                                && came.contains(&1);
+                            // leaves and comes back across one side edge at an end (a sloped
+                            // boss's top cut by a slot: its rail on the plane, run on past the
+                            // ends at the setback held, reaches that edge between the ends'
+                            // planes, where a rail of one offset, whose setback falls towards
+                            // the ends, leaves past them) lies off the face only beyond that
+                            // edge: the end's corner trims it there.
+                            let left_edge = match (leave.point_class(), leave.object()) {
+                                (PointClassType::Edge, Some(o)) => match o.target_entity()? {
+                                    EntityRef::Edge(e) => Some(e),
+                                    _ => None,
+                                },
+                                _ => None,
+                            };
+                            let came_edge = match (last.end.point_class(), last.end.object()) {
+                                (PointClassType::Edge, Some(o)) => match o.target_entity()? {
+                                    EntityRef::Edge(e) => Some(e),
+                                    _ => None,
+                                },
+                                _ => None,
+                            };
+                            let one_side_edge = solver.solver().station_setbacks().is_some()
+                                && !left.is_empty()
+                                && left_edge.is_some()
+                                && left_edge == came_edge;
+                            if one_side_edge {
+                                continue;
+                            }
                             if across_the_gap
-                                && ((joins_both && solver.solver().station_setbacks().is_some())
-                                    || in_span_stretches(solver.solver(), k, target, &curve, &run)?
-                                        .is_empty())
+                                && in_span_stretches(solver.solver(), k, target, &curve, &run)?
+                                    .is_empty()
                             {
                                 continue;
                             }
