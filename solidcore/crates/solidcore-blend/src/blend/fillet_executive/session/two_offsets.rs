@@ -1465,6 +1465,16 @@ impl FilletSession<'_> {
                 if shares_a_face_with_another(target, edges, &on_chain)? {
                     runs_out = true;
                 }
+                // COMPROMISE (T-7073): a chain of more than one edge keeps its one offset, as
+                // before. Where its pieces join, a piece's run-on past its own edge lies beside
+                // the next edge but still holds its setback against its own faces, so the band
+                // there is not the size asked (#34345): 18823's slot wall chained into a round
+                // and a groove removed 0.2502 held so, where its setbacks held from the real
+                // edge remove about 0.32 to 0.36 (the case's derivation) and main's one offset
+                // 0.4438. Single edges, open or closed by none, are held.
+                if on_chain.len() > 1 {
+                    runs_out = true;
+                }
                 for &other in &on_chain {
                     if runs_out {
                         break;
