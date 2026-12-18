@@ -14911,9 +14911,11 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
                 // two rails' landings
                 let order = ch.own_order();
                 let samples = ch.edge_samples(&order, &[0.0, 1.0]).unwrap();
-                for e in samples.iter().filter(|e| e.iter().all(|q| (q[0] - s0).abs() < 1e-6)) {
-                    eprintln!("DBG {label} {d}: x=s0 edge {e:?}");
+                let mid = ch.edge_samples(&order, &[0.0, 0.25, 0.5, 0.75, 1.0]).unwrap();
+                for e in mid.iter().filter(|e| e.iter().any(|q| q[1] > 0.0 && q[0] > 0.5)) {
+                    eprintln!("DBG {label} {d}: edge {e:?}");
                 }
+                eprintln!("DBG {label} {d}: volume {}", ch.volume(1e-9).unwrap());
                 let tan = 30_f64.to_radians().tan();
                 let mut inner: Vec<f64> = samples
                     .iter()
