@@ -4206,6 +4206,13 @@ impl<'target> FilletSession<'target> {
                 .then_some(fit.size);
         };
         let [r1, _] = chamfer.offsets().ok()?;
+        // (T-7073) a chamfer held at every station: the end's checks size it by the setback
+        // its ball holds (`blend_corner::end::ball_touching_on`), its own setback's factor
+        if let (FitKind::Radius, Some([d, d2])) = (fit.kind, chamfer.station_setbacks()) {
+            let lambda = fit.size / d;
+            let [s1, _] = chamfer.scaled(lambda).setbacks();
+            return (d == d2 && lambda.is_finite() && lambda > 0.0).then_some(s1);
+        }
         let lambda = match fit.kind {
             // an equal chamfer's one offset: both offsets are r_1, to the conversion's rounding
             FitKind::Radius if chamfer.holds([r1, r1]) => fit.size / r1,
