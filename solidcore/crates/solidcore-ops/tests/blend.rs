@@ -14907,25 +14907,19 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
                 blend(&ch, Blend::Chamfer, &e, &[d], &[], Corners::Filled)
                     .unwrap_or_else(|e| panic!("{label} chamfer {d}: {e:?}"));
                 assert!(ch.check(CheckLevel::All).unwrap().is_valid(), "{label} {d}");
-                // the top's edges along the slot's wall x = s0 from each rail's landing to the
-                // rim's end: their inner ends are the landings
+                // what is left of the top's edge along the slot's wall x = s0 runs between the
+                // two rails' landings
                 let order = ch.own_order();
                 let samples = ch.edge_samples(&order, &[0.0, 1.0]).unwrap();
+                let tan = 30_f64.to_radians().tan();
                 let mut inner: Vec<f64> = samples
                     .iter()
-                    .filter(|e| e.iter().all(|q| (q[0] - s0).abs() < 1e-6))
                     .filter(|e| {
-                        e.iter()
-                            .all(|q| (q[2] - 8.0 - q[1] * 30_f64.to_radians().tan()).abs() < 1e-6)
+                        e.iter().all(|q| {
+                            (q[0] - s0).abs() < 1e-6 && (q[2] - 8.0 - q[1] * tan).abs() < 1e-6
+                        })
                     })
-                    .map(|e| {
-                        if e[0][1].abs() < e[1][1].abs() {
-                            e[0][1]
-                        } else {
-                            e[1][1]
-                        }
-                    })
-                    .filter(|y| y.abs() < 2.0)
+                    .flat_map(|e| [e[0][1], e[1][1]])
                     .collect();
                 inner.sort_by(f64::total_cmp);
                 let want = boss_slot_edge_landings(s0, d);
