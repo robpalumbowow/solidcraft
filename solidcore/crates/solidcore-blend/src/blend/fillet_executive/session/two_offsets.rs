@@ -1007,7 +1007,7 @@ impl FilletSession<'_> {
                     let reason = Some(NoRoomReason::RailLeavesFace);
                     self.executive.error.code = FilletErrorType::NoRoom as i32;
                     self.executive.error.no_room = reason;
-                    if !(size > 0.0) {
+                    if size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
                         return Err(SolidError::blend_at(
                             OP,
                             BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
