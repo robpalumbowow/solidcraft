@@ -1471,7 +1471,7 @@ impl FilletSession<'_> {
                 // there is not the size asked (#34345): 18823's slot wall chained into a round
                 // and a groove removed 0.2502 held so, where its setbacks held from the real
                 // edge remove about 0.32 to 0.36 (the case's derivation) and main's one offset
-                // 0.4438. Single edges, open or closed by none, are held.
+                // 0.4438. A single open edge is held.
                 if on_chain.len() > 1 {
                     runs_out = true;
                 }
