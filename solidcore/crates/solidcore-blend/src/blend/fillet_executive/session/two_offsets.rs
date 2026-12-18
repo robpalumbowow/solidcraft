@@ -898,17 +898,16 @@ impl FilletSession<'_> {
             .get_mut(solver.0 as usize)
             .and_then(Option::as_mut)
             .ok_or_else(|| defect(OP, "the chamfer's solver was just loaded"))?;
-        let Some(fit) =
+        if let Some(fit) =
             super::fit_size::largest_size_on_its_faces(k, self.objects.target, current, None)?
-        else {
-            return Ok(());
-        };
-        if fit.kind == FitKind::Scale && fit.size < 1.0 {
-            return Err(SolidError::blend_at(
-                OP,
-                BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
-                fit.face.map_or(EntityRef::Edge(edge), EntityRef::Face),
-            ));
+        {
+            if fit.kind == FitKind::Scale && fit.size < 1.0 {
+                return Err(SolidError::blend_at(
+                    OP,
+                    BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
+                    fit.face.map_or(EntityRef::Edge(edge), EntityRef::Face),
+                ));
+            }
         }
         self.check_station_end_peaks(k, edge, solver)
     }
