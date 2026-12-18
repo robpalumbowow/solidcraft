@@ -14958,8 +14958,8 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
 /// [`open_sloped_boss_end_refusals_name_the_interior_peak_that_fits`] (cylinder r = 3 about z,
 /// top plane through (0, 0, 8) tilted 30 degrees about x, slot wall x = `s0`), the ball inside
 /// the boss touching the top at (s0, y) and the cylinder from inside: its radius `rho` by
-/// bisection on |C_xy| = 3 - rho, and the setback it holds in the tangent planes,
-/// rho tan(phi / 2), phi the angle between its two feet's normals.
+/// bisection on `|C_xy| = 3 - rho`, and the setback it holds in the tangent planes,
+/// `rho tan(phi / 2)`, `phi` the angle between its two feet's normals.
 fn boss_slot_edge_setback(s0: f64, y: f64) -> f64 {
     let a = 30_f64.to_radians();
     let n = [0.0, -a.sin(), a.cos()];
