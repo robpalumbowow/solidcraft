@@ -649,7 +649,13 @@ fn station_supports(b: &crate::Brep, id: EdgeId) -> Result<bool> {
 }
 
 /// The wedge between the faces of edge uses `u0`, `u1` at parameter `t` of their edge.
-fn wedge_at(k: &Kernel, b: &mut crate::Brep, u0: EdgeuseId, u1: EdgeuseId, t: f64) -> Result<f64> {
+pub(super) fn wedge_at(
+    k: &Kernel,
+    b: &mut crate::Brep,
+    u0: EdgeuseId,
+    u1: EdgeuseId,
+    t: f64,
+) -> Result<f64> {
     let o = BinormalOptions::default();
     let b0 = evaluate_binormal(k, b, u0, t, false, &o)?
         .binormal
