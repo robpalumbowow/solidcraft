@@ -14942,7 +14942,12 @@ fn open_sloped_boss_end_refusals_name_the_interior_peak_that_fits() {
                 true,
             );
             eprintln!("{label}: fit {fit}, peak {peak}");
-            assert!(fit > 1.05 && fit <= peak, "{label}: fit {fit}, peak {peak}");
+            // the peak less the fit margin (a thousand of the rim's tolerances, 0.01 here),
+            // the peak found from 48 samples along the slot edge
+            assert!(
+                (peak - 0.01 - fit).abs() < 5e-4,
+                "{label}: fit {fit}, peak {peak}"
+            );
         }
     }
 }
