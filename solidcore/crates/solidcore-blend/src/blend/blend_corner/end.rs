@@ -1067,7 +1067,7 @@ pub(crate) fn ball_touching_on(
             // the ball touching G: grown until it meets it, up to twenty setbacks
             let reach = 20.0 * d;
             if distance(reach)? > 0.0 {
-                return Ok((false, false, limit));
+                return Ok((false, false, f64::INFINITY));
             }
             let (mut lo, mut hi) = (0.0, reach);
             let mut it = 0;
@@ -1096,13 +1096,13 @@ pub(crate) fn ball_touching_on(
                 }
             }
             let Ok(grad) = grad.unitize() else {
-                return Ok((false, false, limit));
+                return Ok((false, false, f64::INFINITY));
             };
             let foot = centre - grad * rho;
             let c = p.distance(foot) / (2.0 * rho);
             let s2 = 1.0 - c * c;
             if !(rho > 0.0 && c > 0.0 && s2 > 0.0) {
-                return Ok((false, false, limit));
+                return Ok((false, false, f64::INFINITY));
             }
             let held = rho * c / s2.sqrt();
             return Ok((false, held < limit, held));

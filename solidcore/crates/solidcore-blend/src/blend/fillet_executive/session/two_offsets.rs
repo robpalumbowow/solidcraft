@@ -910,6 +910,103 @@ impl FilletSession<'_> {
                 fit.face.map_or(EntityRef::Edge(edge), EntityRef::Face),
             ));
         }
+        self.check_station_end_peaks(k, edge, solver)
+    }
+
+    /// Not upstream (T-7073): at an end of a chamfer held at every station, a side edge of one
+    /// of its faces F that leaves the end and comes back onto its other face G (a sloped boss's
+    /// top cut by a slot: the top's edge along the slot joins the rim's two ends) bounds its
+    /// band on F: the band's rail reaches that edge only where a ball touching F on it and G
+    /// holds a setback over the one asked. Where none along the edge does (the edge's peak, its
+    /// greatest such setback, is no more than the one asked), the rail misses the edge and the
+    /// chamfer cannot end on it: refused, as a round there is (`blend_corner::end`'s
+    /// `max_ball_over_side_edge`), naming F. Equal setbacks only.
+    fn check_station_end_peaks(
+        &mut self,
+        k: &Kernel,
+        edge: EdgeId,
+        solver: crate::blend::fillet_geom::p1::FilletSolverId,
+    ) -> Result<()> {
+        use crate::blend::fillet_executive::NoRoomReason;
+        use crate::error::blend::BlendFailure;
+        const SAMPLES: u32 = 48;
+
+        let target = &*self.objects.target;
+        let fs = self
+            .objects
+            .solvers
+            .get(solver.0 as usize)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| defect(OP, "the chamfer's solver was just loaded"))?
+            .base();
+        let Some([d, d2]) = fs.station_setbacks() else {
+            return Ok(());
+        };
+        if d != d2 {
+            return Ok(());
+        }
+        let (start, end) = edge::start_end_vertices(target, edge)?;
+        if start.is_none() || start == end {
+            return Ok(());
+        }
+        let ends = [start, end];
+        let mut faces = [None, None];
+        for (rail, slot) in faces.iter_mut().enumerate() {
+            if let Some(eu) = fs.edgeuse(rail)? {
+                *slot = eu1::face(target, eu)?;
+            }
+        }
+        let [Some(f0), Some(f1)] = faces else {
+            return Ok(());
+        };
+        for (f_index, (face, other)) in [(f0, f1), (f1, f0)].into_iter().enumerate() {
+            for side in crate::topology::face::p4::edges(target, face, None, false, None)? {
+                if side == edge {
+                    continue;
+                }
+                let (a, b) = edge::start_end_vertices(target, side)?;
+                let far = if ends.contains(&a) {
+                    b
+                } else if ends.contains(&b) {
+                    a
+                } else {
+                    continue;
+                };
+                let Some(far) = far else { continue };
+                // its far end lies back on G
+                let at = crate::topology::vertex::point(target, far)?;
+                let gap =
+                    crate::blend::fillet_cliff_overflow::distance_to_surface(k, target, other, at)?;
+                if gap > 10.0 * target.tolerance() {
+                    continue;
+                }
+                let Some(curve) = edge::evaluation_curve(target, side)? else {
+                    continue;
+                };
+                let ivl = target.edge(side)?.interval;
+                let mut peak = 0.0_f64;
+                for i in 1..SAMPLES {
+                    k.check_cancelled(OP)?;
+                    let q =
+                        curve.evaluate_point(k, ivl.evaluate(f64::from(i) / f64::from(SAMPLES)))?;
+                    match crate::blend::blend_corner::end::ball_touching_on(
+                        k, target, fs, f_index, other, q, None,
+                    ) {
+                        Ok((false, _, held)) if held.is_finite() => peak = peak.max(held),
+                        Ok(_) => {}
+                        Err(e) if e.is_unported_or_cancelled() => return Err(e),
+                        Err(_) => {}
+                    }
+                }
+                if peak > 0.0 && peak <= d {
+                    return Err(SolidError::blend_at(
+                        OP,
+                        BlendFailure::NoRoom(NoRoomReason::RailLeavesFace),
+                        EntityRef::Face(face),
+                    ));
+                }
+            }
+        }
         Ok(())
     }
 
