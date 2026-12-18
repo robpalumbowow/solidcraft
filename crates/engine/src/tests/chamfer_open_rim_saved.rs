@@ -1,27 +1,28 @@
 use super::*;
 
 /// The design of `chamfer-open-rim-inclined-hole-0.67.0.sc`: a 40 x 40 x 10 plate cut by a hole
-/// of radius 5 leaning 30 degrees, a 3 wide slot cut 3 deep from the hole across its rim at
-/// x > 3, and the rim's open arc left on the top chamfered 1. Along the arc the wedge runs from
-/// 60 to 120 degrees.
+/// of radius 5 leaning 30 degrees, a box cut 3 deep from the top across the rim where the hole's
+/// side splits it (x > -3.7, y > -0.6), and the rim's open arc left on the top, one edge from
+/// about 130 to 353 degrees round the hole, chamfered 1. Along the arc the wedge varies between
+/// 60 and 120 degrees.
 fn open_inclined_rim_chamfered(s: &mut Session) {
     let (sn, cs) = (0.5_f64, 3f64.sqrt() / 2.0);
     run(s, "solid.box", json!({"corner": [-20, -20, -10], "length": 40, "width": 40, "height": 10}));
     run(s, "solid.cylinder", json!({"base": [-15.0 * sn, 0, -15.0 * cs], "axis": [sn, 0, cs], "radius": 5, "height": 30, "operation": "cut"}));
-    run(s, "solid.box", json!({"corner": [3, -1.5, -3], "length": 17, "width": 3, "height": 3, "operation": "cut"}));
-    run(s, "solid.chamfer", json!({"edges": [[-5.0 / cs, 0, 0]], "distance": 1}));
+    run(s, "solid.box", json!({"corner": [-3.7, -0.6, -3], "length": 23.7, "width": 20.6, "height": 3, "operation": "cut"}));
+    run(s, "solid.chamfer", json!({"edges": [[-5.0 / cs / 2f64.sqrt(), -5.0 / 2f64.sqrt(), 0]], "distance": 1}));
 }
 
 /// T-7073: SolidCraft 0.67.0 saved `chamfer-open-rim-inclined-hole-0.67.0.sc` from the design
-/// above, when an equal chamfer on an open chain kept one offset taken at one wedge (the
-/// plate's volume then was 14945.026078485635 mm3). This build holds its setback at every
+/// above, when an equal chamfer on a single open edge kept one offset taken at one wedge (the
+/// plate's volume then was 13742.096760314786 mm3). This build holds its setback at every
 /// station (the blend family's pending result version, `blend-open-chamfer-stationwise.txt`),
 /// so the saved chamfer is not this build's result: opened, it is shown as saved, the rebuild
 /// says the plate came out differently and keeps it, and Undo shows it rebuilt, as the design
 /// built fresh here.
 #[test]
 fn an_open_rim_chamfer_saved_by_0_67_0_says_it_came_out_differently() {
-    let saved_volume = 14945.026078485635;
+    let saved_volume = 13742.096760314786;
     let mut fresh = Session::default();
     open_inclined_rim_chamfered(&mut fresh);
     let now = volume(&mut fresh);
